@@ -4,6 +4,7 @@ mod matrix;
 mod tile;
 mod tilegrid;
 mod wfc;
+mod invalid;
 
 use cell::Cell;
 use grid::{Grid, grid};
@@ -18,13 +19,19 @@ use std::{
     rc::Rc,
     thread::sleep,
 };
-
+use std::error::Error;
+use std::time::SystemTime;
 use rand::{Rng, SeedableRng, random, rngs::StdRng};
 
 use crate::{
     tile::{invalid_tile, tiles_from_tilesheet},
     tilegrid::TilePaperGrid,
 };
+use crate::render::render_grid;
+
+mod render;
+
+
 // use smithay_client_toolkit::{
 //     compositor::{CompositorHandler, CompositorState},
 //     delegate_compositor, delegate_layer, delegate_output, delegate_registry, delegate_shm,
@@ -235,10 +242,12 @@ use crate::{
 // const GRID_H: usize = 90;
 
 // debug
-const GRID_H: usize = 10;
+const GRID_H: usize = 40;
 const GRID_W: usize = 40;
 
-pub fn main() {
+pub fn main() -> Result<(), Box<dyn Error>> {
+    let start = SystemTime::now();
+
     // TODO:
     // Load in tilesheet
 
@@ -324,7 +333,13 @@ pub fn main() {
           [1, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
           [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]];
 
-    let tilesheet = _tilesheet5;
+      let _tilesheet6: Grid<u8> = grid![
+            [1, 1, 1]
+            [1, 2, 1]
+            [1, 1, 1]
+      ];
+
+    let tilesheet = _tilesheet1;
 
     let start_entropy = (tilesheet.rows() + 1) * (tilesheet.cols() + 1);
 
@@ -332,20 +347,21 @@ pub fn main() {
     // TODO:
     // Calculate how many tiles in canvas
 
+    dbg!(&tiles);
+
     // TODO:
     // Wave function collapse
     let rng = StdRng::seed_from_u64(rand::random());
-    let tiles = Wfc::init(
+    let texture_map = Wfc::init(
         GRID_H,
         GRID_W,
-        Cell::new(start_entropy, tiles.clone(), Rc::new(invalid_tile(9u8))),
+        Cell::new(start_entropy, tiles.clone()),
         rng,
     )
     .generate();
 
-    // Iterate until all tiles are filled
-    // TODO:
+    render_grid(texture_map).save("out.png")?;
+    println!("Created out.png in {}ms", SystemTime::now().duration_since(start).unwrap().as_millis());
 
-    // TODO:
-    // Render
+    Ok(())
 }

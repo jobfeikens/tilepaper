@@ -1,40 +1,32 @@
+use crate::invalid::InvalidValue;
 use crate::matrix::Matrix;
 use grid::Grid;
+use std::fmt::{Debug, Display, Formatter};
+use std::ops::Deref;
 use std::{
     cell::RefCell,
     io::{self, Write},
     rc::Rc,
 };
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Adjacencies {
-    pub top: Vec<Rc<Tile>>,
-    pub right: Vec<Rc<Tile>>,
-    pub bottom: Vec<Rc<Tile>>,
-    pub left: Vec<Rc<Tile>>,
+#[derive(Clone, Debug)]
+pub struct Tile<T> {
+    pub matrix: Matrix<T>,
+    pub texture: T,
+    pub frequency: usize,
+    pub adjacencies: RefCell<Adjacencies<T>>,
 }
 
-impl Default for Adjacencies {
-    fn default() -> Self {
-        Self {
-            top: Vec::new(),
-            right: Vec::new(),
-            bottom: Vec::new(),
-            left: Vec::new(),
-        }
-    }
+#[derive(Clone)]
+pub struct Adjacencies<T> {
+    pub top: Vec<Rc<Tile<T>>>,
+    pub right: Vec<Rc<Tile<T>>>,
+    pub bottom: Vec<Rc<Tile<T>>>,
+    pub left: Vec<Rc<Tile<T>>>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Tile {
-    pub matrix: Matrix<u8>,
-    pub texture: u8,
-    pub frequency: u16,
-    pub adjacencies: RefCell<Adjacencies>,
-}
-
-impl Tile {
-    pub fn new(matrix: Matrix<u8>, texture: u8) -> Self {
+impl<T> Tile<T> {
+    pub fn new(matrix: Matrix<T>, texture: T) -> Self {
         Self {
             matrix,
             texture,
@@ -47,40 +39,45 @@ impl Tile {
         self.frequency += 1;
     }
 
-    pub fn calculate_adjacencies(&self, tiles: &[Rc<Tile>]) {
+    pub fn calculate_adjacencies(&self, tiles: &[Rc<Tile<T>>])
+    where
+        T: PartialEq,
+    {
         let mut adj = self.adjacencies.borrow_mut();
 
-        for tile_rc in tiles {
-            let tile = &**tile_rc;
-
+        for tile in tiles {
             if self.matrix.top() == tile.matrix.bottom() {
-                adj.top.push(tile_rc.clone());
+                adj.top.push(tile.clone());
             }
             if self.matrix.right() == tile.matrix.left() {
-                adj.right.push(tile_rc.clone());
+                adj.right.push(tile.clone());
             }
             if self.matrix.bottom() == tile.matrix.top() {
-                adj.bottom.push(tile_rc.clone());
+                adj.bottom.push(tile.clone());
             }
             if self.matrix.left() == tile.matrix.right() {
-                adj.left.push(tile_rc.clone());
+                adj.left.push(tile.clone());
             }
         }
     }
 }
 
-pub fn tiles_from_tilesheet(tilesheet: &Grid<u8>) -> Vec<Rc<Tile>> {
-    let mut tiles: Vec<Tile> = tilesheet
+pub fn tiles_from_tilesheet<T>(tilesheet: &Grid<T>) -> Vec<Rc<Tile<T>>>
+where
+    T: Clone + PartialEq + Ord,
+{
+    let mut tiles: Vec<Tile<T>> = tilesheet
         .indexed_iter()
         // Create 3x3 grid of connections for each tile
         .map(|((row, col), _)| {
             let matrix = Matrix::new_wrapped(tilesheet, row, col);
-            Tile::new(matrix, matrix.0[4])
+            let center = matrix.center().clone();
+            Tile::new(matrix, center)
         })
         .collect();
 
     // Step 2: Sort by matrix to group duplicates
-    tiles.sort_by(|a, b| a.matrix.0.cmp(&b.matrix.0));
+    tiles.sort_by(|a, b| a.matrix.cmp(&b.matrix));
 
     // Deduplicate list of grid of connections,
     // increasing the frequency of each connection
@@ -93,7 +90,7 @@ pub fn tiles_from_tilesheet(tilesheet: &Grid<u8>) -> Vec<Rc<Tile>> {
         }
     });
 
-    let tile_refs: Vec<Rc<Tile>> = tiles.into_iter().map(Rc::new).collect();
+    let tile_refs: Vec<Rc<Tile<T>>> = tiles.into_iter().map(Rc::new).collect();
 
     for tile_rc in &tile_refs {
         tile_rc.calculate_adjacencies(&tile_refs);
@@ -102,19 +99,33 @@ pub fn tiles_from_tilesheet(tilesheet: &Grid<u8>) -> Vec<Rc<Tile>> {
     tile_refs
 }
 
-pub fn invalid_tile(value: u8) -> Tile {
+pub fn invalid_tile<T>() -> Tile<T>
+where
+    T: InvalidValue,
+{
     Tile {
         frequency: 0,
-        texture: value,
+        texture: T::INVALID,
         matrix: Matrix::new_from_array([
-            value, value, value, value, value, value, value, value, value,
+            T::INVALID,
+            T::INVALID,
+            T::INVALID,
+            T::INVALID,
+            T::INVALID,
+            T::INVALID,
+            T::INVALID,
+            T::INVALID,
+            T::INVALID,
         ]),
         adjacencies: RefCell::new(Adjacencies::default()),
     }
 }
 
 #[allow(dead_code)]
-pub fn pretty_tiles(tiles: &Vec<Tile>) {
+pub fn pretty_tiles<T>(tiles: &Vec<Tile<T>>)
+where
+    T: Deref + Display,
+{
     let matrices_per_line = 12;
     let padding = "   ";
 
@@ -129,12 +140,11 @@ pub fn pretty_tiles(tiles: &Vec<Tile>) {
         for row in 0..3 {
             for tile in chunk {
                 let matrix = &tile.matrix;
-                let start = row * 3;
                 print!(
                     "{} {} {}{}",
-                    matrix.0[start],
-                    matrix.0[start + 1],
-                    matrix.0[start + 2],
+                    matrix.at(row, 0),
+                    matrix.at(row, 1),
+                    matrix.at(row, 2),
                     padding
                 );
             }
@@ -145,5 +155,29 @@ pub fn pretty_tiles(tiles: &Vec<Tile>) {
 
         // ---- Force flush output for immediate visibility ----
         io::stdout().flush().unwrap();
+    }
+}
+
+impl<T> Default for Adjacencies<T> {
+    fn default() -> Self {
+        Self {
+            top: Vec::new(),
+            right: Vec::new(),
+            bottom: Vec::new(),
+            left: Vec::new(),
+        }
+    }
+}
+
+// Custom Debug implementation for Adjacencies because adjacencies in Tile can refer to itself,
+// causing an infinite loop
+impl<T> Debug for Adjacencies<T> {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Adjacencies")
+            .field("top", &self.top.len())
+            .field("right", &self.right.len())
+            .field("bottom", &self.bottom.len())
+            .field("left", &self.left.len())
+            .finish()
     }
 }
