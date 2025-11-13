@@ -2,13 +2,12 @@ use grid::Grid;
 use rand::rngs::StdRng;
 use std::fmt::Debug;
 use std::{
-    io::{self, Write},
     rc::Rc,
-    thread::sleep,
 };
 
-use crate::{cell::Cell, tile::Tile};
 use crate::invalid::InvalidValue;
+use crate::{cell::Cell, tile::Tile};
+use crate::render::debug::render_stdout;
 
 #[derive(Clone, Debug)]
 pub struct Wfc<T> {
@@ -17,7 +16,7 @@ pub struct Wfc<T> {
 }
 
 const DEPTH: usize = 2;
-const ANIMATION_DELAY: u64 = 50;
+
 
 impl<T> Wfc<T> {
     pub fn init(width: usize, height: usize, cell: Cell<T>, rng: StdRng) -> Self
@@ -36,24 +35,27 @@ impl<T> Wfc<T> {
         T: Clone + InvalidValue,
     {
         while !self.is_finished() {
-            let Some((row, col)) = self.get_next_cell_pos() else {
-                continue;
-            };
-
-            let Some(cell) = self.grid.get_mut(row, col) else {
-                continue;
-            };
-
-            let Some(tile) = cell.collapse_random(&mut self.rng) else {
-                continue;
-            };
-
-            self.reduce_neighbours((row, col), Vec::from([tile]), 1);
-            // self.animate();
+            self.generate_step()
         }
 
         // self.pretty_grid();
         self.grid.map(|cell| cell.tile.unwrap().texture.clone())
+    }
+
+    fn generate_step(&mut self) where T: InvalidValue {
+        let Some((row, col)) = self.get_next_cell_pos() else {
+            return;
+        };
+
+        let Some(cell) = self.grid.get_mut(row, col) else {
+            return;
+        };
+
+        let Some(tile) = cell.collapse_random(&mut self.rng) else {
+            return;
+        };
+
+        self.reduce_neighbours((row, col), Vec::from([tile]), 1);
     }
 
     fn is_finished(&self) -> bool {
@@ -172,3 +174,17 @@ impl<T> Wfc<T> {
     //     }
     // }
 }
+
+impl Wfc<u8> {
+    pub fn debug_generate(mut self) -> Grid<u8> {
+        while !self.is_finished() {
+            self.generate_step();
+            render_stdout(&mut self.grid, true);
+        }
+
+        render_stdout(&mut self.grid, false);
+
+        self.grid.map(|cell| cell.tile.unwrap().texture.clone())
+    }
+}
+

@@ -1,36 +1,28 @@
 // use std::error::Error;
 mod cell;
+mod invalid;
 mod matrix;
 mod tile;
 mod tilegrid;
 mod wfc;
-mod invalid;
 
 use cell::Cell;
 use grid::{Grid, grid};
-use matrix::Matrix;
-use tile::Tile;
 use wfc::Wfc;
 
-use std::{
-    collections::HashMap,
-    fmt::Display,
-    io::{self, Write},
-    rc::Rc,
-    thread::sleep,
-};
+use rand::{SeedableRng, rngs::StdRng};
 use std::error::Error;
 use std::time::SystemTime;
-use rand::{Rng, SeedableRng, random, rngs::StdRng};
+use std::{io::Write};
 
+use crate::render::test_mapper::TestMapper;
+use crate::render::{render_grid};
 use crate::{
-    tile::{invalid_tile, tiles_from_tilesheet},
+    tile::{tiles_from_tilesheet},
     tilegrid::TilePaperGrid,
 };
-use crate::render::render_grid;
 
 mod render;
-
 
 // use smithay_client_toolkit::{
 //     compositor::{CompositorHandler, CompositorState},
@@ -242,12 +234,11 @@ mod render;
 // const GRID_H: usize = 90;
 
 // debug
-const GRID_H: usize = 40;
+const DEBUG: bool = true;
+const GRID_H: usize = 10;
 const GRID_W: usize = 40;
 
 pub fn main() -> Result<(), Box<dyn Error>> {
-    let start = SystemTime::now();
-
     // TODO:
     // Load in tilesheet
 
@@ -333,13 +324,13 @@ pub fn main() -> Result<(), Box<dyn Error>> {
           [1, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
           [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]];
 
-      let _tilesheet6: Grid<u8> = grid![
-            [1, 1, 1]
-            [1, 2, 1]
-            [1, 1, 1]
-      ];
+    let _tilesheet6: Grid<u8> = grid![
+          [1, 1, 1]
+          [1, 2, 1]
+          [1, 1, 1]
+    ];
 
-    let tilesheet = _tilesheet1;
+    let tilesheet = _tilesheet5;
 
     let start_entropy = (tilesheet.rows() + 1) * (tilesheet.cols() + 1);
 
@@ -352,16 +343,30 @@ pub fn main() -> Result<(), Box<dyn Error>> {
     // TODO:
     // Wave function collapse
     let rng = StdRng::seed_from_u64(rand::random());
-    let texture_map = Wfc::init(
-        GRID_H,
-        GRID_W,
-        Cell::new(start_entropy, tiles.clone()),
-        rng,
-    )
-    .generate();
 
-    render_grid(texture_map).save("out.png")?;
-    println!("Created out.png in {}ms", SystemTime::now().duration_since(start).unwrap().as_millis());
+    let start = SystemTime::now();
+
+    let wfc =
+        Wfc::init(GRID_H, GRID_W, Cell::new(start_entropy, tiles.clone()), rng);
+
+    let tile_grid = if DEBUG {
+        wfc.debug_generate()
+    } else {
+        wfc.generate()
+    };
+    
+    let generate_done = SystemTime::now();
+    let texture_mapper = TestMapper::load()?;
+
+    render_grid(tile_grid, &texture_mapper).save("out.png")?;
+    println!(
+        "Generate took {} ms, render took {} ms",
+        generate_done.duration_since(start).unwrap().as_millis(),
+        SystemTime::now()
+            .duration_since(generate_done)
+            .unwrap()
+            .as_millis()
+    );
 
     Ok(())
 }
