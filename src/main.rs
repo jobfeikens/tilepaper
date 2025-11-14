@@ -1,6 +1,5 @@
 // use std::error::Error;
 mod cell;
-mod invalid;
 mod matrix;
 mod tile;
 mod tilegrid;
@@ -21,8 +20,6 @@ use crate::{
     tilegrid::TilePaperGrid,
 };
 use crate::generate::level::tiles_from_level;
-use crate::generate::tilesheet::tiles_from_tilesheet;
-use crate::render::test_mapper2::TestMapper2;
 
 mod render;
 mod generate;
@@ -347,21 +344,14 @@ pub fn main() -> Result<(), Box<dyn Error>> {
     let start = SystemTime::now();
 
     let wfc =
-        Wfc::init(GRID_H, GRID_W, Cell::new(start_entropy, tiles.clone()), rng);
+        Wfc::init(GRID_H, GRID_W, Cell::init(start_entropy, tiles), rng);
 
     let tile_grid = wfc.generate();
-    
-    // let tile_grid = if DEBUG {
-    //     // wfc.debug_generate()
-    // } else {
-    //     wfc.generate()
-    // };
-    
-    let generate_done = SystemTime::now();
-    let texture_mapper = TestMapper::load()?;
-    let texture_mapper = TestMapper2 {};
 
-    render_grid(tile_grid, &texture_mapper).save("out.png")?;
+    let generate_done = SystemTime::now();
+
+    render_grid(tile_grid).save("out.png")?;
+    
     println!(
         "Generate took {} ms, render took {} ms",
         generate_done.duration_since(start).unwrap().as_millis(),

@@ -1,4 +1,3 @@
-use crate::invalid::InvalidValue;
 use crate::matrix::Matrix;
 use grid::Grid;
 use std::fmt::{Debug, Display, Formatter};
@@ -12,7 +11,6 @@ use std::{
 #[derive(Clone, Debug)]
 pub struct Tile<T> {
     pub matrix: Matrix<T>,
-    pub texture: T,
     pub frequency: usize,
     pub adjacencies: RefCell<Adjacencies<T>>,
 }
@@ -26,12 +24,19 @@ pub struct Adjacencies<T> {
 }
 
 impl<T> Tile<T> {
-    pub fn new(matrix: Matrix<T>, texture: T) -> Self {
-        Self {
+    pub fn new(matrix: Matrix<T>) -> Self {
+        Tile {
             matrix,
-            texture,
             frequency: 1,
-            adjacencies: RefCell::new(Adjacencies::default()),
+            adjacencies: Default::default(),
+        }
+    }
+
+    pub fn new2(matrix: Matrix<T>, frequency: usize) -> Self {
+        Tile {
+            matrix,
+            frequency,
+            adjacencies: Default::default(),
         }
     }
 
@@ -61,28 +66,27 @@ impl<T> Tile<T> {
         }
     }
 }
-
-pub fn invalid_tile<T>() -> Tile<T>
-where
-    T: InvalidValue,
-{
-    Tile {
-        frequency: 0,
-        texture: T::invalid(),
-        matrix: Matrix::new_from_array([
-            T::invalid(),
-            T::invalid(),
-            T::invalid(),
-            T::invalid(),
-            T::invalid(),
-            T::invalid(),
-            T::invalid(),
-            T::invalid(),
-            T::invalid(),
-        ]),
-        adjacencies: RefCell::new(Adjacencies::default()),
-    }
-}
+// 
+// pub fn invalid_tile<T>() -> Tile<T>
+// where
+//     T: InvalidValue,
+// {
+//     Tile {
+//         frequency: 0,
+//         matrix: Matrix::new_from_array([
+//             T::invalid(),
+//             T::invalid(),
+//             T::invalid(),
+//             T::invalid(),
+//             T::invalid(),
+//             T::invalid(),
+//             T::invalid(),
+//             T::invalid(),
+//             T::invalid(),
+//         ]),
+//         adjacencies: RefCell::new(Adjacencies::default()),
+//     }
+// }
 
 #[allow(dead_code)]
 pub fn pretty_tiles<T>(tiles: &Vec<Tile<T>>)

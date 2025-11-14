@@ -1,16 +1,14 @@
-use std::rc::Rc;
-use grid::Grid;
 use crate::matrix::Matrix;
 use crate::tile::Tile;
+use grid::Grid;
+use std::rc::Rc;
 
 pub fn tiles_from_tilesheet(tilesheet: &Grid<u8>) -> Vec<Rc<Tile<u8>>> {
     let mut tiles: Vec<Tile<u8>> = tilesheet
         .indexed_iter()
         // Create 3x3 grid of connections for each tile
         .map(|((row, col), _)| {
-            let matrix = Matrix::new_wrapped(tilesheet, row, col);
-            let center = matrix.center().clone();
-            Tile::new(matrix, center)
+            Tile::new(Matrix::new_wrapped(tilesheet, row, col))
         })
         .collect();
 

@@ -1,5 +1,4 @@
-use crate::invalid::InvalidValue;
-use crate::tile::{Tile, invalid_tile};
+use crate::tile::{Tile};
 use rand::{
     distr::{Distribution, weighted::WeightedIndex},
     rngs::StdRng,
@@ -11,23 +10,28 @@ pub struct Cell<T> {
     pub entropy: usize,
     pub tile: Option<Rc<Tile<T>>>,
     pub possibilities: Vec<Rc<Tile<T>>>,
+    pub invalid: bool,
 }
 
 impl<T> Cell<T> {
-    pub fn new(entropy: usize, possibilities: Vec<Rc<Tile<T>>>) -> Self {
+    pub fn init(entropy: usize, possibilities: Vec<Tile<T>>) -> Self where T: PartialEq {
+        let tile_refs = possibilities.into_iter().map(Rc::new).collect::<Vec<_>>();
+        
+        for tile_rc in &tile_refs {
+            tile_rc.calculate_adjacencies(&tile_refs);
+        }
+        
         Self {
             tile: None,
-            possibilities,
+            possibilities: tile_refs,
             entropy,
+            invalid: false,
         }
     }
 
-    pub fn collapse_random(&mut self, rng: &mut StdRng) -> Option<Rc<Tile<T>>>
-    where
-        T: InvalidValue,
-    {
+    pub fn collapse_random(&mut self, rng: &mut StdRng) -> Option<Rc<Tile<T>>> {
         if self.possibilities.is_empty() {
-            self.tile = Some(Rc::new(invalid_tile()));
+            self.invalid = true;
             return None;
         }
 

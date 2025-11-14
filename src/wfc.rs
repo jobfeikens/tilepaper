@@ -1,13 +1,9 @@
 use grid::Grid;
 use rand::rngs::StdRng;
 use std::fmt::Debug;
-use std::{
-    rc::Rc,
-};
+use std::rc::Rc;
 
-use crate::invalid::InvalidValue;
 use crate::{cell::Cell, tile::Tile};
-use crate::render::debug::render_stdout;
 
 #[derive(Clone, Debug)]
 pub struct Wfc<T> {
@@ -16,7 +12,6 @@ pub struct Wfc<T> {
 }
 
 const DEPTH: usize = 2;
-
 
 impl<T> Wfc<T> {
     pub fn init(width: usize, height: usize, cell: Cell<T>, rng: StdRng) -> Self
@@ -30,42 +25,35 @@ impl<T> Wfc<T> {
     }
 
     /// Generates a new grid based on the current state of the wfc.
-    pub fn generate(mut self) -> Grid<T>
+    pub fn generate(mut self) -> Grid<Option<T>>
     where
-        T: Clone + InvalidValue,
+        T: Clone,
     {
-        while !self.is_finished() {
-            self.generate_step()
+        while let Some((row, col)) = self.get_next_cell_pos() {
+            let Some(cell) = self.grid.get_mut(row, col) else {
+                continue;
+            };
+
+            let Some(tile) = cell.collapse_random(&mut self.rng) else {
+                continue;
+            };
+
+            self.reduce_neighbours((row, col), vec![tile], 1);
         }
 
-        // self.pretty_grid();
-        self.grid.map(|cell| cell.tile.unwrap().texture.clone())
-    }
-
-    fn generate_step(&mut self) where T: InvalidValue {
-        let Some((row, col)) = self.get_next_cell_pos() else {
-            return;
-        };
-
-        let Some(cell) = self.grid.get_mut(row, col) else {
-            return;
-        };
-
-        let Some(tile) = cell.collapse_random(&mut self.rng) else {
-            return;
-        };
-
-        self.reduce_neighbours((row, col), Vec::from([tile]), 1);
-    }
-
-    fn is_finished(&self) -> bool {
-        self.grid.iter().all(|cell| cell.tile.is_some())
+        self.grid.map(|cell| {
+            if !cell.invalid {
+                Some(cell.tile.unwrap().matrix.center().clone())
+            } else {
+                None
+            }
+        })
     }
 
     fn get_next_cell_pos(&self) -> Option<(usize, usize)> {
         self.grid
             .indexed_iter()
-            .filter(|(_pos, cell)| cell.tile.is_none())
+            .filter(|(_pos, cell)| cell.tile.is_none() && !cell.invalid)
             .map(|(pos, cell)| (cell.entropy, pos))
             .min_by_key(|(entropy, _pos)| *entropy)
             .map(|(_entropy, pos)| pos)
@@ -175,16 +163,16 @@ impl<T> Wfc<T> {
     // }
 }
 
-impl Wfc<u8> {
-    pub fn debug_generate(mut self) -> Grid<u8> {
-        while !self.is_finished() {
-            self.generate_step();
-            render_stdout(&mut self.grid, true);
-        }
-
-        render_stdout(&mut self.grid, false);
-
-        self.grid.map(|cell| cell.tile.unwrap().texture.clone())
-    }
-}
-
+// impl Wfc<u8> {
+//     pub fn debug_generate(mut self) -> Grid<u8> {
+//         while !self.is_finished() {
+//             self.generate_step();
+//             render_stdout(&mut self.grid, true);
+//         }
+//
+//         render_stdout(&mut self.grid, false);
+//
+//         self.grid.map(|cell| cell.tile.unwrap().matrix.center().clone())
+//     }
+// }
+//

@@ -1,28 +1,36 @@
+use crate::render::texture::Texture;
 use grid::Grid;
-use image::{ImageBuffer, Rgba, imageops};
-use crate::render::TextureMapper;
+use image::{ImageBuffer, Pixel, imageops};
+use std::ops::Deref;
 
-pub fn render_grid<T, M>(grid: Grid<T>, mapper: &M) -> ImageBuffer<Rgba<u8>, Vec<u8>>
+pub fn render_grid<T, P, Container>(
+    grid: Grid<Option<T>>,
+) -> ImageBuffer<P, Vec<<P>::Subpixel>>
 where
-    M: TextureMapper<T>
+    T: Texture<P, Container>,
+    P: Pixel,
+    Container: Deref<Target = [P::Subpixel]>  ,
 {
     let mut buffer = ImageBuffer::new(
-        grid.cols() as u32 * M::WIDTH,
-        grid.rows() as u32 * M::HEIGHT,
+        grid.cols() as u32 * T::width(),
+        grid.rows() as u32 * T::height(),
     );
 
     for row in 0..grid.rows() {
         for col in 0..grid.cols() {
-            let pixels = mapper.map(grid.get(row, col).unwrap());
+            let texture = match grid.get(row, col).unwrap() {
+                Some(texture) => texture.render(),
+                None => &T::render_invalid(),
+            };
 
-            assert_eq!(pixels.width(), M::WIDTH);
-            assert_eq!(pixels.height(), M::HEIGHT);
+            assert_eq!(texture.width(), T::width());
+            assert_eq!(texture.height(), T::height());
 
             imageops::overlay(
                 &mut buffer,
-                &pixels,
-                col as i64 * M::WIDTH as i64,  // x-coordinate
-                row as i64 * M::HEIGHT as i64, // y-coordinate
+                texture,
+                col as i64 * T::width() as i64, // x-coordinate
+                row as i64 * T::height() as i64, // y-coordinate
             );
         }
     }

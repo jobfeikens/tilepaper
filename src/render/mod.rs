@@ -1,7 +1,6 @@
 pub mod debug;
 pub mod render;
 pub mod test_mapper;
-pub mod test_mapper2;
 pub mod texture;
 
 pub use render::render_grid;
