@@ -29,14 +29,14 @@ impl TextureMapper<u8> for TestMapper {
     const WIDTH: u32 = 8;
     const HEIGHT: u32 = 8;
 
-    fn map(&self, texture: &u8) -> &DynamicImage {
+    fn map(&self, texture: &u8) -> DynamicImage {
         match *texture {
-            1 => &self.texture1,
-            2 => &self.texture2,
-            3 => &self.texture3,
-            4 => &self.texture4,
-            9 => &self.invalid,
-            _ => &self.unknown,
+            1 => self.texture1.clone(),
+            2 => self.texture2.clone(),
+            3 => self.texture3.clone(),
+            4 => self.texture4.clone(),
+            9 => self.invalid.clone(),
+            _ => self.unknown.clone(),
         }
     }
 }

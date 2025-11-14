@@ -20,7 +20,7 @@ where
 
             imageops::overlay(
                 &mut buffer,
-                pixels,
+                &pixels,
                 col as i64 * M::WIDTH as i64,  // x-coordinate
                 row as i64 * M::HEIGHT as i64, // y-coordinate
             );

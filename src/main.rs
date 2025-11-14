@@ -18,12 +18,14 @@ use std::{io::Write};
 use crate::render::test_mapper::TestMapper;
 use crate::render::{render_grid};
 use crate::{
-    tile::{tiles_from_tilesheet},
     tilegrid::TilePaperGrid,
 };
+use crate::generate::level::tiles_from_level;
+use crate::generate::tilesheet::tiles_from_tilesheet;
+use crate::render::test_mapper2::TestMapper2;
 
 mod render;
-
+mod generate;
 // use smithay_client_toolkit::{
 //     compositor::{CompositorHandler, CompositorState},
 //     delegate_compositor, delegate_layer, delegate_output, delegate_registry, delegate_shm,
@@ -234,7 +236,7 @@ mod render;
 // const GRID_H: usize = 90;
 
 // debug
-const DEBUG: bool = true;
+const DEBUG: bool = false;
 const GRID_H: usize = 10;
 const GRID_W: usize = 40;
 
@@ -334,12 +336,10 @@ pub fn main() -> Result<(), Box<dyn Error>> {
 
     let start_entropy = (tilesheet.rows() + 1) * (tilesheet.cols() + 1);
 
-    let tiles = tiles_from_tilesheet(&tilesheet);
+    let tiles = tiles_from_level("levels/pokemon-emerald-route-103.png")?;
+    // let tiles = tiles_from_tilesheet(&tilesheet);
     // TODO:
     // Calculate how many tiles in canvas
-
-    dbg!(&tiles);
-
     // TODO:
     // Wave function collapse
     let rng = StdRng::seed_from_u64(rand::random());
@@ -349,14 +349,17 @@ pub fn main() -> Result<(), Box<dyn Error>> {
     let wfc =
         Wfc::init(GRID_H, GRID_W, Cell::new(start_entropy, tiles.clone()), rng);
 
-    let tile_grid = if DEBUG {
-        wfc.debug_generate()
-    } else {
-        wfc.generate()
-    };
+    let tile_grid = wfc.generate();
+    
+    // let tile_grid = if DEBUG {
+    //     // wfc.debug_generate()
+    // } else {
+    //     wfc.generate()
+    // };
     
     let generate_done = SystemTime::now();
     let texture_mapper = TestMapper::load()?;
+    let texture_mapper = TestMapper2 {};
 
     render_grid(tile_grid, &texture_mapper).save("out.png")?;
     println!(

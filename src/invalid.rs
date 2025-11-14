@@ -1,7 +1,10 @@
 pub trait InvalidValue {
-    const INVALID: Self;
+
+    fn invalid() -> Self;
 }
 
 impl InvalidValue for u8 {
-    const INVALID: u8 = 9;
+    fn invalid() -> Self {
+        9
+    }
 }
